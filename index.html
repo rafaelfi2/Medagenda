@@ -1,0 +1,1299 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>MedAgenda — Controle de Plantões</title>
+  <link rel="manifest" href="manifest.json">
+  <meta name="theme-color" content="#0f1117">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="MedAgenda">
+  <link rel="apple-touch-icon" href="icons/icon-192.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg:#0f1117; --surface:#181c27; --surface2:#1e2334; --surface3:#252a3d;
+    --border:#2a3050; --accent:#4f8ef7; --accent2:#7c3aed;
+    --green:#22c984; --yellow:#f5c842; --red:#f7604f; --orange:#fb923c;
+    --text:#e8eaf2; --muted:#7a82a0;
+    --card-radius:16px;
+    --font-display:'DM Serif Display',serif;
+    --font-body:'DM Sans',sans-serif;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{background:var(--bg);color:var(--text);font-family:var(--font-body);font-size:14px;min-height:100vh}
+
+  /* LAYOUT */
+  .app{display:flex;min-height:100vh}
+  .sidebar{width:220px;flex-shrink:0;background:var(--surface);border-right:1px solid var(--border);display:flex;flex-direction:column;padding:28px 16px 24px;position:sticky;top:0;height:100vh}
+  .logo{font-family:var(--font-display);font-size:22px;color:var(--text);margin-bottom:6px;letter-spacing:-.5px}
+  .logo span{color:var(--accent)}
+  .logo-sub{font-size:11px;color:var(--muted);letter-spacing:1.5px;text-transform:uppercase;margin-bottom:36px}
+  .nav-label{font-size:10px;letter-spacing:1.5px;text-transform:uppercase;color:var(--muted);margin-bottom:8px;padding-left:10px}
+  .nav-btn{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:10px;border:none;background:transparent;color:var(--muted);font-family:var(--font-body);font-size:13.5px;font-weight:500;cursor:pointer;width:100%;text-align:left;transition:all .2s;margin-bottom:2px}
+  .nav-btn:hover{background:var(--surface2);color:var(--text)}
+  .nav-btn.active{background:linear-gradient(135deg,rgba(79,142,247,.18),rgba(124,58,237,.12));color:var(--accent);border:1px solid rgba(79,142,247,.2)}
+  .nav-btn .icon{font-size:16px}
+  .sidebar-footer{margin-top:auto;font-size:11px;color:var(--muted);text-align:center;line-height:1.6}
+  .main{flex:1;overflow-y:auto}
+  .page{display:none;padding:32px 36px;animation:fadeIn .3s ease}
+  .page.active{display:block}
+  @keyframes fadeIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
+
+  /* HEADER */
+  .page-header{display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:28px}
+  .page-title{font-family:var(--font-display);font-size:32px;letter-spacing:-1px;line-height:1.1}
+  .page-sub{color:var(--muted);font-size:13px;margin-top:4px}
+
+  /* CARDS */
+  .card{background:var(--surface);border:1px solid var(--border);border-radius:var(--card-radius);padding:22px}
+  .stat-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:14px;margin-bottom:24px}
+  .stat-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--card-radius);padding:18px 20px;position:relative;overflow:hidden}
+  .stat-card::before{content:'';position:absolute;top:0;left:0;right:0;height:3px}
+  .stat-card.blue::before{background:linear-gradient(90deg,var(--accent),#7c3aed)}
+  .stat-card.green::before{background:linear-gradient(90deg,var(--green),#0fa871)}
+  .stat-card.yellow::before{background:linear-gradient(90deg,var(--yellow),#e6a800)}
+  .stat-card.purple::before{background:linear-gradient(90deg,#a78bfa,#7c3aed)}
+  .stat-card.orange::before{background:linear-gradient(90deg,var(--orange),#f97316)}
+  .stat-label{font-size:11px;letter-spacing:1px;text-transform:uppercase;color:var(--muted);margin-bottom:8px}
+  .stat-value{font-family:var(--font-display);font-size:28px;letter-spacing:-1px}
+  .stat-sub{font-size:12px;color:var(--muted);margin-top:4px}
+
+  /* CALENDAR */
+  .cal-nav{display:flex;align-items:center;gap:16px;margin-bottom:18px}
+  .cal-nav button{background:var(--surface2);border:1px solid var(--border);border-radius:8px;color:var(--text);width:34px;height:34px;cursor:pointer;font-size:16px;display:flex;align-items:center;justify-content:center;transition:all .2s}
+  .cal-nav button:hover{background:var(--surface3);border-color:var(--accent)}
+  .cal-month-label{font-family:var(--font-display);font-size:22px;letter-spacing:-.5px}
+  .cal-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}
+  .cal-day-name{text-align:center;font-size:11px;letter-spacing:1px;text-transform:uppercase;color:var(--muted);padding:8px 0}
+  .cal-cell{min-height:90px;background:var(--surface2);border-radius:10px;padding:8px;cursor:pointer;transition:all .2s;border:1px solid transparent;position:relative;overflow:hidden}
+  .cal-cell:hover{background:var(--surface3);border-color:var(--border)}
+  .cal-cell.today{border-color:var(--accent)}
+  .cal-cell.other-month{opacity:.3;pointer-events:none}
+  .cal-date{font-size:12px;font-weight:600;color:var(--muted);margin-bottom:4px}
+  .cal-cell.today .cal-date{background:var(--accent);color:#fff;border-radius:50%;width:22px;height:22px;display:flex;align-items:center;justify-content:center;font-size:11px}
+  .cal-event{font-size:10px;padding:2px 6px;border-radius:4px;margin-bottom:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:500}
+  .cal-event.plantao{background:rgba(79,142,247,.2);color:var(--accent);border-left:2px solid var(--accent)}
+  .cal-event.compromisso{background:rgba(245,200,66,.15);color:var(--yellow);border-left:2px solid var(--yellow)}
+  .cal-event.recorrente{opacity:.75}
+
+  /* MODAL */
+  .overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,.7);backdrop-filter:blur(4px);z-index:100;align-items:center;justify-content:center}
+  .overlay.open{display:flex}
+  .modal{background:var(--surface);border:1px solid var(--border);border-radius:20px;padding:28px 30px;width:500px;max-width:95vw;max-height:90vh;overflow-y:auto;position:relative;animation:slideUp .3s ease}
+  @keyframes slideUp{from{opacity:0;transform:translateY(30px)}to{opacity:1;transform:translateY(0)}}
+  .modal-title{font-family:var(--font-display);font-size:22px;margin-bottom:20px}
+  .modal-close{position:absolute;top:18px;right:18px;background:var(--surface2);border:none;color:var(--muted);width:30px;height:30px;border-radius:50%;cursor:pointer;font-size:16px;display:flex;align-items:center;justify-content:center;transition:all .2s}
+  .modal-close:hover{background:var(--red);color:#fff}
+
+  /* FORMS */
+  .form-group{margin-bottom:16px}
+  .form-label{display:block;font-size:11px;letter-spacing:1px;text-transform:uppercase;color:var(--muted);margin-bottom:6px}
+  .form-input,.form-select,.form-textarea{width:100%;background:var(--surface2);border:1px solid var(--border);border-radius:10px;padding:10px 14px;color:var(--text);font-family:var(--font-body);font-size:14px;transition:border-color .2s;outline:none}
+  .form-input:focus,.form-select:focus,.form-textarea:focus{border-color:var(--accent)}
+  .form-select option{background:var(--surface2)}
+  .form-textarea{resize:vertical;min-height:70px}
+  .form-row{display:grid;gap:10px}
+  .form-row.col2{grid-template-columns:1fr 1fr}
+  .form-row.col3{grid-template-columns:1fr 1fr 1fr}
+
+  /* INFO BOX */
+  .info-box{background:rgba(79,142,247,.08);border:1px solid rgba(79,142,247,.2);border-radius:10px;padding:10px 14px;font-size:12px;color:var(--muted);margin-top:8px;line-height:1.6}
+  .info-box strong{color:var(--accent)}
+
+  /* RECURRENCE SECTION */
+  .recurrence-toggle{display:flex;align-items:center;gap:10px;padding:10px 14px;background:var(--surface2);border:1px solid var(--border);border-radius:10px;cursor:pointer;margin-bottom:12px;transition:all .2s}
+  .recurrence-toggle:hover{border-color:var(--accent)}
+  .recurrence-toggle input[type=checkbox]{accent-color:var(--accent);width:16px;height:16px;cursor:pointer}
+  .recurrence-toggle label{cursor:pointer;font-size:13px;font-weight:500;flex:1}
+  .recurrence-panel{background:var(--surface2);border:1px solid var(--border);border-radius:12px;padding:16px;margin-bottom:16px;display:none}
+  .recurrence-panel.visible{display:block}
+  .weekday-grid{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+  .wd-btn{padding:6px 10px;border-radius:8px;border:1px solid var(--border);background:var(--surface3);color:var(--muted);cursor:pointer;font-size:12px;font-weight:600;transition:all .2s;min-width:40px;text-align:center}
+  .wd-btn.sel{background:rgba(79,142,247,.2);border-color:var(--accent);color:var(--accent)}
+
+  /* PAYMENT MONTH */
+  .pay-month-box{background:rgba(34,201,132,.07);border:1px solid rgba(34,201,132,.2);border-radius:12px;padding:14px 16px;margin-top:4px}
+
+  /* TYPE TABS */
+  .type-tabs{display:flex;gap:8px;margin-bottom:18px}
+  .type-tab{flex:1;padding:9px;border-radius:10px;border:1px solid var(--border);background:var(--surface2);color:var(--muted);cursor:pointer;font-family:var(--font-body);font-size:13px;font-weight:500;transition:all .2s;text-align:center}
+  .type-tab.active-plantao{background:rgba(79,142,247,.15);border-color:var(--accent);color:var(--accent)}
+  .type-tab.active-compromisso{background:rgba(245,200,66,.12);border-color:var(--yellow);color:var(--yellow)}
+
+  /* BUTTONS */
+  .btn{padding:10px 20px;border-radius:10px;border:none;cursor:pointer;font-family:var(--font-body);font-size:14px;font-weight:600;transition:all .2s;display:inline-flex;align-items:center;gap:7px}
+  .btn-primary{background:var(--accent);color:#fff}
+  .btn-primary:hover{background:#3a78e8;transform:translateY(-1px)}
+  .btn-success{background:var(--green);color:#fff}
+  .btn-success:hover{background:#0fa871}
+  .btn-danger{background:var(--red);color:#fff}
+  .btn-danger:hover{background:#e84a38}
+  .btn-ghost{background:var(--surface2);border:1px solid var(--border);color:var(--text)}
+  .btn-ghost:hover{background:var(--surface3)}
+  .btn-sm{padding:6px 12px;font-size:12px;border-radius:7px}
+  .btn-row{display:flex;gap:10px;justify-content:flex-end;margin-top:6px}
+
+  /* LIST ITEMS */
+  .list-item{display:flex;align-items:center;gap:14px;padding:14px 16px;background:var(--surface2);border-radius:12px;border:1px solid var(--border);margin-bottom:8px;transition:all .2s}
+  .list-item:hover{border-color:rgba(79,142,247,.3)}
+  .list-dot{width:10px;height:10px;border-radius:50%;flex-shrink:0}
+  .list-info{flex:1}
+  .list-title{font-weight:600;font-size:14px}
+  .list-meta{font-size:12px;color:var(--muted);margin-top:2px}
+  .list-value{font-family:var(--font-display);font-size:18px;color:var(--green);white-space:nowrap}
+  .list-actions{display:flex;gap:6px}
+
+  /* BADGE */
+  .badge{display:inline-block;padding:2px 9px;border-radius:20px;font-size:11px;font-weight:600;letter-spacing:.4px}
+  .badge-recorrente{background:rgba(251,146,60,.15);color:var(--orange);border:1px solid rgba(251,146,60,.3);font-size:10px;padding:1px 7px;border-radius:12px;font-weight:600}
+  .badge-pagamento{background:rgba(34,201,132,.12);color:var(--green);border:1px solid rgba(34,201,132,.25);font-size:10px;padding:1px 7px;border-radius:12px}
+
+  /* FINANCE */
+  .section-title{font-family:var(--font-display);font-size:18px;margin-bottom:14px;display:flex;align-items:center;gap:10px}
+  .section-title::after{content:'';flex:1;height:1px;background:var(--border)}
+  .progress-bar-wrap{background:var(--surface2);border-radius:20px;height:8px;overflow:hidden;margin-top:6px}
+  .progress-bar{height:100%;border-radius:20px;background:linear-gradient(90deg,var(--accent),#7c3aed);transition:width .5s ease}
+  .hosp-row{display:flex;align-items:center;gap:14px;padding:12px 16px;background:var(--surface2);border-radius:12px;border:1px solid var(--border);margin-bottom:8px}
+  .hosp-color{width:12px;height:12px;border-radius:3px;flex-shrink:0}
+  .hosp-name{flex:1;font-weight:500}
+  .hosp-count{color:var(--muted);font-size:13px;margin-right:8px}
+  .hosp-total{font-family:var(--font-display);font-size:17px;color:var(--green)}
+
+  /* SCROLLBAR */
+  ::-webkit-scrollbar{width:6px}
+  ::-webkit-scrollbar-track{background:transparent}
+  ::-webkit-scrollbar-thumb{background:var(--border);border-radius:10px}
+
+  /* EMPTY */
+  .empty{text-align:center;padding:48px 20px;color:var(--muted)}
+  .empty .icon{font-size:40px;margin-bottom:12px}
+  .empty p{font-size:14px}
+
+  /* CONFIRM DEL */
+  .confirm-del{background:rgba(247,96,79,.1);border:1px solid rgba(247,96,79,.3);border-radius:10px;padding:12px 14px;margin-top:10px;font-size:13px;color:var(--red);display:none}
+
+  /* COLOR HELPERS */
+  .hc-0{background:#4f8ef7}.hc-1{background:#22c984}.hc-2{background:#f5c842}
+  .hc-3{background:#f7604f}.hc-4{background:#a78bfa}.hc-5{background:#fb7185}
+  .hc-6{background:#34d399}.hc-7{background:#60a5fa}
+  .htc-0{color:#4f8ef7}.htc-1{color:#22c984}.htc-2{color:#f5c842}
+  .htc-3{color:#f7604f}.htc-4{color:#a78bfa}.htc-5{color:#fb7185}
+  .htc-6{color:#34d399}.htc-7{color:#60a5fa}
+  .hbg-0{background:rgba(79,142,247,.15)}.hbg-1{background:rgba(34,201,132,.15)}
+  .hbg-2{background:rgba(245,200,66,.15)}.hbg-3{background:rgba(247,96,79,.15)}
+  .hbg-4{background:rgba(167,139,250,.15)}.hbg-5{background:rgba(251,113,133,.15)}
+  .hbg-6{background:rgba(52,211,153,.15)}.hbg-7{background:rgba(96,165,250,.15)}
+  .color-dot{width:11px;height:11px;border-radius:50%;display:inline-block;margin-right:5px;vertical-align:middle}
+
+  /* MOBILE */
+  .mobile-nav{display:none;position:fixed;bottom:0;left:0;right:0;background:var(--surface);border-top:1px solid var(--border);padding:8px 12px;z-index:50;gap:4px}
+  @media(max-width:768px){
+    .sidebar{display:none}
+    .page{padding:20px 16px}
+    .cal-cell{min-height:60px}
+    .stat-row{grid-template-columns:1fr 1fr}
+    .mobile-nav{display:flex}
+    .main{padding-bottom:70px}
+    .mobile-nav .nav-btn{flex-direction:column;gap:2px;font-size:10px;padding:6px}
+    .mobile-nav .nav-btn .icon{font-size:20px}
+    .form-row.col2,.form-row.col3{grid-template-columns:1fr}
+  }
+
+  /* RECORRENTE PREVIEW */
+  .rec-preview{background:rgba(251,146,60,.07);border:1px solid rgba(251,146,60,.2);border-radius:10px;padding:10px 14px;font-size:12px;color:var(--orange);margin-top:10px;line-height:1.7;display:none}
+  .rec-preview.visible{display:block}
+</style>
+</head>
+<body>
+<div class="app">
+
+<!-- SIDEBAR -->
+<aside class="sidebar">
+  <div class="logo">Med<span>Agenda</span></div>
+  <div class="logo-sub">Gestão de Plantões</div>
+  <div class="nav-label">Menu</div>
+  <button class="nav-btn active" onclick="showPage('dashboard')"><span class="icon">🏠</span> Dashboard</button>
+  <button class="nav-btn" onclick="showPage('calendario')"><span class="icon">📅</span> Calendário</button>
+  <button class="nav-btn" onclick="showPage('plantoes')"><span class="icon">🏥</span> Plantões</button>
+  <button class="nav-btn" onclick="showPage('agenda')"><span class="icon">📌</span> Agenda</button>
+  <button class="nav-btn" onclick="showPage('financeiro')"><span class="icon">💰</span> Financeiro</button>
+  <button class="nav-btn" onclick="showPage('hospitais')"><span class="icon">⚕️</span> Hospitais</button>
+  <div class="sidebar-footer">Dados salvos localmente<br>no seu navegador</div>
+</aside>
+
+<main class="main">
+
+  <!-- DASHBOARD -->
+  <section class="page active" id="page-dashboard">
+    <div class="page-header">
+      <div><div class="page-title">Dashboard</div><div class="page-sub" id="dash-period"></div></div>
+      <button class="btn btn-primary" onclick="openModalNew()">+ Novo Evento</button>
+    </div>
+    <div class="stat-row" id="dash-stats"></div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:20px">
+      <div><div class="section-title">Próximos eventos</div><div id="dash-proximos"></div></div>
+      <div><div class="section-title">Por hospital (mês)</div><div id="dash-hospitais-list"></div></div>
+    </div>
+  </section>
+
+  <!-- CALENDÁRIO -->
+  <section class="page" id="page-calendario">
+    <div class="page-header">
+      <div><div class="page-title">Calendário</div><div class="page-sub">Clique em um dia para ver ou adicionar eventos</div></div>
+      <button class="btn btn-primary" onclick="openModalNew()">+ Novo Evento</button>
+    </div>
+    <div class="card">
+      <div class="cal-nav">
+        <button onclick="changeMonth(-1)">‹</button>
+        <div class="cal-month-label" id="cal-month-label"></div>
+        <button onclick="changeMonth(1)">›</button>
+        <button class="btn btn-ghost btn-sm" style="margin-left:auto" onclick="goToday()">Hoje</button>
+      </div>
+      <div class="cal-grid" id="cal-grid"></div>
+    </div>
+    <div style="display:flex;gap:18px;margin-top:14px;font-size:12px;color:var(--muted)">
+      <span><span class="color-dot" style="background:var(--accent)"></span>Plantão</span>
+      <span><span class="color-dot" style="background:var(--yellow)"></span>Compromisso</span>
+      <span><span class="color-dot" style="background:var(--orange)"></span>Plantão recorrente</span>
+    </div>
+  </section>
+
+  <!-- PLANTÕES -->
+  <section class="page" id="page-plantoes">
+    <div class="page-header">
+      <div><div class="page-title">Plantões</div><div class="page-sub">Lista completa de plantões</div></div>
+      <button class="btn btn-primary" onclick="openModalNew('plantao')">+ Novo Plantão</button>
+    </div>
+    <div class="stat-row" id="plantoes-stats"></div>
+    <div class="card">
+      <div style="display:flex;gap:10px;margin-bottom:14px;flex-wrap:wrap">
+        <input class="form-input" id="search-plantao" placeholder="🔍 Buscar…" style="width:200px" oninput="renderPlantoesPage()">
+        <select class="form-select" id="filter-hosp" style="width:auto" onchange="renderPlantoesPage()">
+          <option value="">Todos os hospitais</option>
+        </select>
+        <select class="form-select" id="filter-mes" style="width:auto" onchange="renderPlantoesPage()">
+          <option value="">Todos os meses</option>
+        </select>
+        <select class="form-select" id="filter-mes-pag" style="width:auto" onchange="renderPlantoesPage()">
+          <option value="">Qualquer mês de recebimento</option>
+        </select>
+      </div>
+      <div id="plantoes-list"></div>
+    </div>
+  </section>
+
+  <!-- AGENDA -->
+  <section class="page" id="page-agenda">
+    <div class="page-header">
+      <div><div class="page-title">Agenda Pessoal</div><div class="page-sub">Compromissos e lembretes</div></div>
+      <button class="btn btn-primary" onclick="openModalNew('compromisso')">+ Novo Compromisso</button>
+    </div>
+    <div class="card"><div id="agenda-list"></div></div>
+  </section>
+
+  <!-- FINANCEIRO -->
+  <section class="page" id="page-financeiro">
+    <div class="page-header">
+      <div><div class="page-title">Financeiro</div><div class="page-sub">Controle de renda e recebimentos</div></div>
+      <button class="btn btn-success" onclick="openModalRenda()">+ Adicionar Renda</button>
+    </div>
+
+    <!-- Seletor de mês de recebimento -->
+    <div class="card" style="margin-bottom:20px;padding:16px 20px">
+      <div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap">
+        <span style="font-size:13px;font-weight:600;color:var(--muted)">📆 Ver recebimentos de:</span>
+        <select class="form-select" id="fin-mes-sel" style="width:auto" onchange="renderFinanceiro()"></select>
+        <span style="font-size:12px;color:var(--muted)">(baseado no mês de pagamento de cada plantão)</span>
+      </div>
+    </div>
+
+    <div class="stat-row" id="financeiro-stats"></div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px">
+      <div><div class="section-title">Plantões (por mês de plantão)</div><div id="fin-plantoes-mes"></div></div>
+      <div><div class="section-title">Outras Rendas</div><div id="fin-rendas-list"></div></div>
+    </div>
+  </section>
+
+  <!-- HOSPITAIS -->
+  <section class="page" id="page-hospitais">
+    <div class="page-header">
+      <div><div class="page-title">Hospitais</div><div class="page-sub">Gerencie os locais de plantão</div></div>
+      <button class="btn btn-primary" onclick="openModalHospital()">+ Novo Hospital</button>
+    </div>
+    <div class="card"><div id="hospitais-list"></div></div>
+  </section>
+
+</main>
+</div>
+
+<!-- MOBILE NAV -->
+<nav class="mobile-nav">
+  <button class="nav-btn active" onclick="showPage('dashboard')"><span class="icon">🏠</span>Início</button>
+  <button class="nav-btn" onclick="showPage('calendario')"><span class="icon">📅</span>Cal.</button>
+  <button class="nav-btn" onclick="showPage('plantoes')"><span class="icon">🏥</span>Plant.</button>
+  <button class="nav-btn" onclick="showPage('agenda')"><span class="icon">📌</span>Agenda</button>
+  <button class="nav-btn" onclick="showPage('financeiro')"><span class="icon">💰</span>Finanças</button>
+</nav>
+
+<!-- ══ MODAL EVENTO ══ -->
+<div class="overlay" id="overlay-evento">
+<div class="modal">
+  <button class="modal-close" onclick="closeModal('overlay-evento')">✕</button>
+  <div class="modal-title" id="modal-evento-title">Novo Evento</div>
+
+  <div class="type-tabs">
+    <button class="type-tab active-plantao" id="tab-plantao" onclick="setType('plantao')">🏥 Plantão</button>
+    <button class="type-tab" id="tab-compromisso" onclick="setType('compromisso')">📌 Compromisso</button>
+  </div>
+
+  <input type="hidden" id="evt-id">
+  <input type="hidden" id="evt-type" value="plantao">
+  <input type="hidden" id="evt-grupo-id">
+
+  <!-- HOSPITAL (só plantão) -->
+  <div id="group-hospital" class="form-group">
+    <label class="form-label">Hospital</label>
+    <select class="form-select" id="evt-hospital"></select>
+  </div>
+
+  <!-- DATA -->
+  <div class="form-group">
+    <label class="form-label">Data</label>
+    <input type="date" class="form-input" id="evt-data">
+  </div>
+
+  <!-- HORÁRIOS -->
+  <div class="form-group">
+    <label class="form-label">Horário (opcional)</label>
+    <div class="form-row col2">
+      <input type="time" class="form-input" id="evt-hora-inicio" placeholder="Início">
+      <input type="time" class="form-input" id="evt-hora-fim" placeholder="Fim">
+    </div>
+  </div>
+
+  <!-- VALOR (só plantão) -->
+  <div id="group-valor" class="form-group">
+    <label class="form-label">Valor do Plantão (R$)</label>
+    <input type="number" class="form-input" id="evt-valor" placeholder="0,00" min="0" step="0.01">
+  </div>
+
+  <!-- ══ MÊS DE PAGAMENTO (só plantão) ══ -->
+  <div id="group-pagamento" class="form-group">
+    <label class="form-label">🗓 Mês de Recebimento</label>
+    <div class="pay-month-box">
+      <div class="form-row col2" style="margin-bottom:8px">
+        <div>
+          <label class="form-label" style="margin-bottom:4px">Mês</label>
+          <select class="form-select" id="evt-pay-mes">
+            <option value="1">Janeiro</option><option value="2">Fevereiro</option>
+            <option value="3">Março</option><option value="4">Abril</option>
+            <option value="5">Maio</option><option value="6">Junho</option>
+            <option value="7">Julho</option><option value="8">Agosto</option>
+            <option value="9">Setembro</option><option value="10">Outubro</option>
+            <option value="11">Novembro</option><option value="12">Dezembro</option>
+          </select>
+        </div>
+        <div>
+          <label class="form-label" style="margin-bottom:4px">Ano</label>
+          <input type="number" class="form-input" id="evt-pay-ano" min="2020" max="2040" value="">
+        </div>
+      </div>
+      <div class="info-box">
+        Defina o mês em que você receberá esse plantão.<br>
+        <strong>Exemplo:</strong> plantão em Jan → pagamento em Fev (+30 dias) ou Mar (+60 dias).
+      </div>
+    </div>
+  </div>
+
+  <!-- TÍTULO (só compromisso) -->
+  <div id="group-titulo" class="form-group" style="display:none">
+    <label class="form-label">Título</label>
+    <input type="text" class="form-input" id="evt-titulo" placeholder="Ex: Consulta cardiologista…">
+  </div>
+
+  <!-- OBSERVAÇÕES -->
+  <div class="form-group">
+    <label class="form-label">Observações</label>
+    <textarea class="form-textarea" id="evt-obs" placeholder="Anotações opcionais…"></textarea>
+  </div>
+
+  <!-- ══ RECORRÊNCIA ══ -->
+  <div id="group-recorrencia">
+    <div class="recurrence-toggle" onclick="toggleRecurrencePanel()">
+      <input type="checkbox" id="chk-recorrente" onclick="event.stopPropagation();toggleRecurrencePanel()">
+      <label for="chk-recorrente">🔁 Repetir este evento</label>
+      <span style="font-size:12px;color:var(--muted)">Criar múltiplas datas</span>
+    </div>
+
+    <div class="recurrence-panel" id="recurrence-panel">
+      <div class="form-group" style="margin-bottom:12px">
+        <label class="form-label">Tipo de repetição</label>
+        <select class="form-select" id="rec-tipo" onchange="updateRecPreview()">
+          <option value="semanal">Semanal (dias da semana)</option>
+          <option value="quinzenal">A cada 15 dias</option>
+          <option value="mensal">Mensal (mesmo dia do mês)</option>
+          <option value="intervalo">A cada N dias</option>
+        </select>
+      </div>
+
+      <!-- Dias da semana -->
+      <div id="rec-weekdays-group" class="form-group" style="margin-bottom:12px">
+        <label class="form-label">Dias da semana</label>
+        <div class="weekday-grid">
+          <button class="wd-btn" data-wd="0" onclick="toggleWd(this)">Dom</button>
+          <button class="wd-btn" data-wd="1" onclick="toggleWd(this)">Seg</button>
+          <button class="wd-btn" data-wd="2" onclick="toggleWd(this)">Ter</button>
+          <button class="wd-btn" data-wd="3" onclick="toggleWd(this)">Qua</button>
+          <button class="wd-btn" data-wd="4" onclick="toggleWd(this)">Qui</button>
+          <button class="wd-btn" data-wd="5" onclick="toggleWd(this)">Sex</button>
+          <button class="wd-btn" data-wd="6" onclick="toggleWd(this)">Sáb</button>
+        </div>
+      </div>
+
+      <!-- Intervalo em dias -->
+      <div id="rec-interval-group" class="form-group" style="display:none;margin-bottom:12px">
+        <label class="form-label">Intervalo (dias)</label>
+        <input type="number" class="form-input" id="rec-intervalo" value="15" min="1" max="365" oninput="updateRecPreview()">
+      </div>
+
+      <!-- Período -->
+      <div class="form-group" style="margin-bottom:12px">
+        <label class="form-label">Repetir até</label>
+        <input type="date" class="form-input" id="rec-ate" oninput="updateRecPreview()">
+      </div>
+
+      <!-- Mês de pagamento recorrente -->
+      <div class="form-group" style="margin-bottom:8px">
+        <label class="form-label">Mês de recebimento para todos</label>
+        <div class="form-row col2">
+          <select class="form-select" id="rec-pay-mes">
+            <option value="">Calcular auto (+30d)</option>
+            <option value="1">Janeiro</option><option value="2">Fevereiro</option>
+            <option value="3">Março</option><option value="4">Abril</option>
+            <option value="5">Maio</option><option value="6">Junho</option>
+            <option value="7">Julho</option><option value="8">Agosto</option>
+            <option value="9">Setembro</option><option value="10">Outubro</option>
+            <option value="11">Novembro</option><option value="12">Dezembro</option>
+          </select>
+          <select class="form-select" id="rec-pay-ano">
+            <option value="">Auto</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="rec-preview" id="rec-preview"></div>
+    </div>
+  </div>
+
+  <!-- AVISO EDIÇÃO DE RECORRENTE -->
+  <div id="group-rec-edit" style="display:none">
+    <div class="info-box" style="margin-bottom:12px">
+      ⚠️ Este plantão faz parte de uma <strong>série recorrente</strong>. Você está editando somente esta ocorrência.
+    </div>
+  </div>
+
+  <div id="confirm-del-evt" class="confirm-del">
+    ⚠️ Tem certeza que deseja excluir este evento?
+    <div id="del-recorrente-opts" style="margin-top:8px;display:none">
+      <button class="btn btn-danger btn-sm" style="margin-right:6px" onclick="deleteEvento(false)">Só este</button>
+      <button class="btn btn-danger btn-sm" onclick="deleteEvento(true)">Toda a série</button>
+    </div>
+  </div>
+
+  <div class="btn-row">
+    <button class="btn btn-ghost" onclick="closeModal('overlay-evento')">Cancelar</button>
+    <button class="btn btn-danger btn-sm" id="btn-del-evt" style="display:none" onclick="toggleConfirmDel()">🗑 Excluir</button>
+    <button class="btn btn-danger btn-sm" id="btn-confirm-del" style="display:none" onclick="deleteEvento(false)">Confirmar</button>
+    <button class="btn btn-primary" onclick="saveEvento()">💾 Salvar</button>
+  </div>
+</div>
+</div>
+
+<!-- ══ MODAL RENDA ══ -->
+<div class="overlay" id="overlay-renda">
+<div class="modal" style="max-width:420px">
+  <button class="modal-close" onclick="closeModal('overlay-renda')">✕</button>
+  <div class="modal-title">Adicionar Renda</div>
+  <input type="hidden" id="renda-id">
+  <div class="form-group">
+    <label class="form-label">Descrição</label>
+    <input type="text" class="form-input" id="renda-desc" placeholder="Ex: Consultório particular…">
+  </div>
+  <div class="form-row col2">
+    <div class="form-group">
+      <label class="form-label">Valor (R$)</label>
+      <input type="number" class="form-input" id="renda-valor" placeholder="0,00" min="0" step="0.01">
+    </div>
+    <div class="form-group">
+      <label class="form-label">Data</label>
+      <input type="date" class="form-input" id="renda-data">
+    </div>
+  </div>
+  <div class="form-group">
+    <label class="form-label">Categoria</label>
+    <select class="form-select" id="renda-cat">
+      <option value="consultorio">Consultório</option>
+      <option value="telemedicina">Telemedicina</option>
+      <option value="procedimento">Procedimento</option>
+      <option value="outro">Outro</option>
+    </select>
+  </div>
+  <div class="btn-row">
+    <button class="btn btn-ghost" onclick="closeModal('overlay-renda')">Cancelar</button>
+    <button class="btn btn-danger btn-sm" id="btn-del-renda" style="display:none" onclick="deleteRenda()">🗑 Excluir</button>
+    <button class="btn btn-success" onclick="saveRenda()">💾 Salvar</button>
+  </div>
+</div>
+</div>
+
+<!-- ══ MODAL HOSPITAL ══ -->
+<div class="overlay" id="overlay-hospital">
+<div class="modal" style="max-width:380px">
+  <button class="modal-close" onclick="closeModal('overlay-hospital')">✕</button>
+  <div class="modal-title">Hospital / Local</div>
+  <input type="hidden" id="hosp-id">
+  <div class="form-group">
+    <label class="form-label">Nome</label>
+    <input type="text" class="form-input" id="hosp-nome" placeholder="Ex: HSB">
+  </div>
+  <div class="form-group">
+    <label class="form-label">Cidade (opcional)</label>
+    <input type="text" class="form-input" id="hosp-cidade" placeholder="Ex: Brasília">
+  </div>
+  <div class="btn-row">
+    <button class="btn btn-ghost" onclick="closeModal('overlay-hospital')">Cancelar</button>
+    <button class="btn btn-danger btn-sm" id="btn-del-hosp" style="display:none" onclick="deleteHospital()">🗑 Excluir</button>
+    <button class="btn btn-primary" onclick="saveHospital()">💾 Salvar</button>
+  </div>
+</div>
+</div>
+
+<!-- ══ MODAL DIA ══ -->
+<div class="overlay" id="overlay-dia">
+<div class="modal">
+  <button class="modal-close" onclick="closeModal('overlay-dia')">✕</button>
+  <div class="modal-title" id="modal-dia-title"></div>
+  <div id="modal-dia-events" style="max-height:300px;overflow-y:auto"></div>
+  <div class="btn-row" style="margin-top:14px">
+    <button class="btn btn-ghost" onclick="closeModal('overlay-dia')">Fechar</button>
+    <button class="btn btn-primary" onclick="addFromDay()">+ Adicionar neste dia</button>
+  </div>
+</div>
+</div>
+
+<script>
+// ══════════════════════════════════════════════
+// DATA
+// ══════════════════════════════════════════════
+let data = JSON.parse(localStorage.getItem('medagenda_v2') || '{}');
+if (!data.hospitais) data.hospitais = [
+  { id: 'hsb',  nome: 'HSB',  cidade: '' },
+  { id: 'hsfa', nome: 'HSFA', cidade: '' },
+];
+if (!data.eventos) data.eventos = [];
+if (!data.rendas)  data.rendas  = [];
+function save() { localStorage.setItem('medagenda_v2', JSON.stringify(data)); }
+
+// Migrate old save key if exists
+const old = localStorage.getItem('medagenda');
+if (old && !data.eventos.length) {
+  try {
+    const od = JSON.parse(old);
+    if (od.eventos) data.eventos = od.eventos;
+    if (od.rendas)  data.rendas  = od.rendas;
+    if (od.hospitais && od.hospitais.length > 2) data.hospitais = od.hospitais;
+    save();
+  } catch(e) {}
+}
+
+// ══════════════════════════════════════════════
+// UTILS
+// ══════════════════════════════════════════════
+const MONTHS = ['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'];
+const DAYS   = ['Dom','Seg','Ter','Qua','Qui','Sex','Sáb'];
+const fmt    = v => 'R$ ' + parseFloat(v||0).toLocaleString('pt-BR',{minimumFractionDigits:2});
+const fmtDate = d => { const [y,m,day]=d.split('-'); return `${day}/${m}/${y}`; };
+const fmtDateLong = d => new Date(d+'T12:00:00').toLocaleDateString('pt-BR',{weekday:'long',day:'numeric',month:'long',year:'numeric'});
+const today  = () => new Date().toISOString().slice(0,10);
+const uid    = () => Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+const hospById = id => data.hospitais.find(h=>h.id===id)||{nome:'?'};
+const hospIdx  = id => data.hospitais.findIndex(h=>h.id===id) % 8;
+
+function addMonths(dateStr, n) {
+  const d = new Date(dateStr+'T12:00:00');
+  d.setMonth(d.getMonth()+n);
+  return d.toISOString().slice(0,7); // YYYY-MM
+}
+
+// Default payment month: plantao date + 1 month
+function defaultPayMonth(dateStr) {
+  const d = new Date(dateStr+'T12:00:00');
+  d.setMonth(d.getMonth()+1);
+  return { mes: d.getMonth()+1, ano: d.getFullYear() };
+}
+
+// ══════════════════════════════════════════════
+// NAVIGATION
+// ══════════════════════════════════════════════
+function showPage(name) {
+  document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+  document.querySelectorAll('.nav-btn').forEach(b=>b.classList.remove('active'));
+  document.getElementById('page-'+name).classList.add('active');
+  // activate sidebar + mobile nav button
+  document.querySelectorAll('.nav-btn').forEach(b=>{
+    const txt = b.textContent.toLowerCase();
+    if ((name==='dashboard'&&(txt.includes('iní')||txt.includes('dash')))||txt.includes(name.slice(0,4))) b.classList.add('active');
+  });
+  renderPage(name);
+}
+function renderPage(name) {
+  if(name==='dashboard')  renderDashboard();
+  if(name==='calendario') renderCalendar();
+  if(name==='plantoes')   renderPlantoesPage();
+  if(name==='agenda')     renderAgenda();
+  if(name==='financeiro') renderFinanceiro();
+  if(name==='hospitais')  renderHospitais();
+}
+
+// ══════════════════════════════════════════════
+// DASHBOARD
+// ══════════════════════════════════════════════
+function renderDashboard() {
+  const now = new Date();
+  const mes = now.getMonth()+1;
+  const ano = now.getFullYear();
+  const payPrefix = `${ano}-${String(mes).padStart(2,'0')}`;
+
+  document.getElementById('dash-period').textContent = MONTHS[mes-1]+' de '+ano;
+
+  // plantões no mês de OCORRÊNCIA
+  const plantoesMes = data.eventos.filter(e=>e.type==='plantao'&&e.data.startsWith(payPrefix.replace(/-\d+$/,'').slice(0,7)));
+  // plantões a RECEBER neste mês (pay_mes/pay_ano)
+  const aReceberMes = data.eventos.filter(e=>e.type==='plantao'&&e.pay_ano==ano&&e.pay_mes==mes);
+  const totalReceber = aReceberMes.reduce((s,e)=>s+parseFloat(e.valor||0),0);
+  const totalRendas  = data.rendas.filter(r=>r.data.startsWith(payPrefix)).reduce((s,r)=>s+parseFloat(r.valor||0),0);
+  const totalAno     = data.eventos.filter(e=>e.type==='plantao'&&String(e.pay_ano)===String(ano)).reduce((s,e)=>s+parseFloat(e.valor||0),0);
+  const hospsUniq    = [...new Set(plantoesMes.map(e=>e.hospital))].length;
+
+  document.getElementById('dash-stats').innerHTML = `
+    <div class="stat-card blue">
+      <div class="stat-label">Plantões este mês</div>
+      <div class="stat-value">${plantoesMes.length}</div>
+      <div class="stat-sub">${hospsUniq} hospital(is)</div>
+    </div>
+    <div class="stat-card green">
+      <div class="stat-label">A receber em ${MONTHS[mes-1]}</div>
+      <div class="stat-value" style="font-size:22px">${fmt(totalReceber)}</div>
+      <div class="stat-sub">${aReceberMes.length} plantões</div>
+    </div>
+    <div class="stat-card yellow">
+      <div class="stat-label">Total do mês (c/ outras rendas)</div>
+      <div class="stat-value" style="font-size:22px">${fmt(totalReceber+totalRendas)}</div>
+      <div class="stat-sub">+${fmt(totalRendas)} outras</div>
+    </div>
+    <div class="stat-card purple">
+      <div class="stat-label">A receber no ano ${ano}</div>
+      <div class="stat-value" style="font-size:20px">${fmt(totalAno)}</div>
+    </div>`;
+
+  // Próximos
+  const t = today();
+  const proximos = data.eventos.filter(e=>e.data>=t).sort((a,b)=>a.data.localeCompare(b.data)).slice(0,5);
+  const el = document.getElementById('dash-proximos');
+  el.innerHTML = proximos.length ? proximos.map(e=>{
+    const icon = e.type==='plantao'?'🏥':'📌';
+    const name = e.type==='plantao'?hospById(e.hospital).nome:(e.titulo||'Compromisso');
+    const color= e.type==='plantao'?'var(--accent)':'var(--yellow)';
+    return `<div class="list-item">
+      <div class="list-dot" style="background:${color}"></div>
+      <div class="list-info">
+        <div class="list-title">${icon} ${name}</div>
+        <div class="list-meta">${fmtDate(e.data)}${e.hora_inicio?' · '+e.hora_inicio:''}</div>
+      </div>
+      ${e.valor?`<div class="list-value" style="font-size:14px">${fmt(e.valor)}</div>`:''}
+    </div>`;
+  }).join('') : '<div class="empty"><div class="icon">📭</div><p>Nenhum evento futuro</p></div>';
+
+  // Por hospital este mês
+  const byHosp = {};
+  plantoesMes.forEach(e=>{
+    if(!byHosp[e.hospital]) byHosp[e.hospital]={count:0,total:0};
+    byHosp[e.hospital].count++;
+    byHosp[e.hospital].total+=parseFloat(e.valor||0);
+  });
+  const el2 = document.getElementById('dash-hospitais-list');
+  el2.innerHTML = Object.keys(byHosp).length ? Object.entries(byHosp).map(([hid,v])=>{
+    const idx=hospIdx(hid);
+    return `<div class="hosp-row">
+      <div class="hosp-color hc-${idx}"></div>
+      <div class="hosp-name">${hospById(hid).nome}</div>
+      <div class="hosp-count">${v.count}x</div>
+      <div class="hosp-total">${fmt(v.total)}</div>
+    </div>`;
+  }).join('') : '<div class="empty" style="padding:24px"><p>Nenhum plantão este mês</p></div>';
+}
+
+// ══════════════════════════════════════════════
+// CALENDAR
+// ══════════════════════════════════════════════
+let calYear = new Date().getFullYear(), calMonth = new Date().getMonth(), selectedDay = null;
+
+function renderCalendar() {
+  document.getElementById('cal-month-label').textContent = MONTHS[calMonth]+' '+calYear;
+  const t = today();
+  let html = DAYS.map(d=>`<div class="cal-day-name">${d}</div>`).join('');
+  const first = new Date(calYear,calMonth,1).getDay();
+  const dim   = new Date(calYear,calMonth+1,0).getDate();
+  const prev  = new Date(calYear,calMonth,0).getDate();
+
+  for(let i=first-1;i>=0;i--) html+=`<div class="cal-cell other-month"><div class="cal-date">${prev-i}</div></div>`;
+
+  for(let d=1;d<=dim;d++){
+    const ds=`${calYear}-${String(calMonth+1).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
+    const evts=data.eventos.filter(e=>e.data===ds);
+    const evtHtml=evts.slice(0,3).map(e=>{
+      const isRec=!!e.grupo_id;
+      if(e.type==='plantao') return `<div class="cal-event plantao${isRec?' recorrente':''}">${hospById(e.hospital).nome}</div>`;
+      return `<div class="cal-event compromisso">${e.titulo||'Compromisso'}</div>`;
+    }).join('');
+    const more=evts.length>3?`<div style="font-size:10px;color:var(--muted)">+${evts.length-3}</div>`:'';
+    html+=`<div class="cal-cell${ds===t?' today':''}" onclick="openDayModal('${ds}')">
+      <div class="cal-date">${d}</div>${evtHtml}${more}</div>`;
+  }
+  const rem=7-((first+dim)%7===0?7:(first+dim)%7);
+  for(let i=1;i<=rem;i++) html+=`<div class="cal-cell other-month"><div class="cal-date">${i}</div></div>`;
+  document.getElementById('cal-grid').innerHTML=html;
+}
+function changeMonth(dir){calMonth+=dir;if(calMonth<0){calMonth=11;calYear--;}if(calMonth>11){calMonth=0;calYear++;}renderCalendar();}
+function goToday(){calMonth=new Date().getMonth();calYear=new Date().getFullYear();renderCalendar();}
+
+function openDayModal(ds) {
+  selectedDay=ds;
+  document.getElementById('modal-dia-title').textContent=fmtDateLong(ds);
+  const evts=data.eventos.filter(e=>e.data===ds);
+  const el=document.getElementById('modal-dia-events');
+  el.innerHTML = evts.length ? evts.map(e=>{
+    const isP=e.type==='plantao';
+    const name=isP?hospById(e.hospital).nome:(e.titulo||'Compromisso');
+    const color=isP?'var(--accent)':'var(--yellow)';
+    const hora=e.hora_inicio?` · ${e.hora_inicio}${e.hora_fim?'–'+e.hora_fim:''}`:'' ;
+    return `<div class="list-item">
+      <div class="list-dot" style="background:${color}"></div>
+      <div class="list-info">
+        <div class="list-title">${isP?'🏥':'📌'} ${name}${e.grupo_id?` <span class="badge-recorrente">recorrente</span>`:''}</div>
+        <div class="list-meta">${isP?'Plantão':'Compromisso'}${hora}${e.pay_mes?` · Pgto: ${MONTHS[e.pay_mes-1]}/${e.pay_ano||''}`:''}</div>
+      </div>
+      ${e.valor?`<div class="list-value" style="font-size:14px">${fmt(e.valor)}</div>`:''}
+      <button class="btn btn-ghost btn-sm" onclick="closeModal('overlay-dia');editEvento('${e.id}')">✏️</button>
+    </div>`;
+  }).join('') : '<div class="empty"><div class="icon">📅</div><p>Nenhum evento neste dia.</p></div>';
+  document.getElementById('overlay-dia').classList.add('open');
+}
+function addFromDay(){closeModal('overlay-dia');openModalNew(null,selectedDay);}
+
+// ══════════════════════════════════════════════
+// PLANTÕES PAGE
+// ══════════════════════════════════════════════
+function renderPlantoesPage() {
+  const fs=document.getElementById('filter-hosp');
+  const fm=document.getElementById('filter-mes');
+  const fp=document.getElementById('filter-mes-pag');
+  const ch=fs.value, cm=fm.value, cp=fp.value;
+
+  fs.innerHTML='<option value="">Todos os hospitais</option>'+
+    data.hospitais.map(h=>`<option value="${h.id}"${ch===h.id?' selected':''}>${h.nome}</option>`).join('');
+
+  const meses=[...new Set(data.eventos.filter(e=>e.type==='plantao').map(e=>e.data.slice(0,7)))].sort().reverse();
+  fm.innerHTML='<option value="">Todos os meses</option>'+
+    meses.map(m=>{const[y,mo]=m.split('-');return`<option value="${m}"${cm===m?' selected':''}>${MONTHS[parseInt(mo)-1]} ${y}</option>`;}).join('');
+
+  const mesesPag=[...new Set(data.eventos.filter(e=>e.type==='plantao'&&e.pay_mes).map(e=>`${e.pay_ano||''}-${String(e.pay_mes||'').padStart(2,'0')}`))].sort().reverse();
+  fp.innerHTML='<option value="">Qualquer mês de recebimento</option>'+
+    mesesPag.map(m=>{const[y,mo]=m.split('-');return`<option value="${m}"${cp===m?' selected':''}>${MONTHS[parseInt(mo)-1]} ${y||''}</option>`;}).join('');
+
+  let list=data.eventos.filter(e=>e.type==='plantao');
+  const q=document.getElementById('search-plantao').value.toLowerCase();
+  if(q) list=list.filter(e=>hospById(e.hospital).nome.toLowerCase().includes(q)||(e.obs||'').toLowerCase().includes(q));
+  if(ch) list=list.filter(e=>e.hospital===ch);
+  if(cm) list=list.filter(e=>e.data.startsWith(cm));
+  if(cp) list=list.filter(e=>`${e.pay_ano||''}-${String(e.pay_mes||'').padStart(2,'0')}`===cp);
+  list.sort((a,b)=>b.data.localeCompare(a.data));
+
+  const total=list.reduce((s,e)=>s+parseFloat(e.valor||0),0);
+  document.getElementById('plantoes-stats').innerHTML=`
+    <div class="stat-card blue"><div class="stat-label">Plantões filtrados</div><div class="stat-value">${list.length}</div></div>
+    <div class="stat-card green"><div class="stat-label">Total filtrado</div><div class="stat-value" style="font-size:22px">${fmt(total)}</div></div>
+    <div class="stat-card yellow"><div class="stat-label">Total geral</div><div class="stat-value" style="font-size:22px">${fmt(data.eventos.filter(e=>e.type==='plantao').reduce((s,e)=>s+parseFloat(e.valor||0),0))}</div></div>`;
+
+  const el=document.getElementById('plantoes-list');
+  if(!list.length){el.innerHTML='<div class="empty"><div class="icon">🏥</div><p>Nenhum plantão encontrado.</p></div>';return;}
+  el.innerHTML=list.map(e=>{
+    const idx=hospIdx(e.hospital);
+    const hora=e.hora_inicio?` · ${e.hora_inicio}${e.hora_fim?'–'+e.hora_fim:''}`:'' ;
+    const pagTag=e.pay_mes?`<span class="badge-pagamento">Pgto: ${MONTHS[e.pay_mes-1]}${e.pay_ano?' '+e.pay_ano:''}</span>`:'';
+    const recTag=e.grupo_id?`<span class="badge-recorrente">🔁</span>`:'';
+    return `<div class="list-item">
+      <div class="list-dot hc-${idx}"></div>
+      <div class="list-info">
+        <div class="list-title">
+          <span class="badge hbg-${idx} htc-${idx}">${hospById(e.hospital).nome}</span>
+          ${recTag} ${pagTag}
+        </div>
+        <div class="list-meta">${fmtDate(e.data)}${hora}${e.obs?' · '+e.obs:''}</div>
+      </div>
+      <div class="list-value">${fmt(e.valor)}</div>
+      <div class="list-actions"><button class="btn btn-ghost btn-sm" onclick="editEvento('${e.id}')">✏️</button></div>
+    </div>`;
+  }).join('');
+}
+
+// ══════════════════════════════════════════════
+// AGENDA
+// ══════════════════════════════════════════════
+function renderAgenda() {
+  const list=data.eventos.filter(e=>e.type==='compromisso').sort((a,b)=>a.data.localeCompare(b.data));
+  const t=today();
+  const el=document.getElementById('agenda-list');
+  el.innerHTML=list.length?list.map(e=>{
+    const hora=e.hora_inicio?` · ${e.hora_inicio}${e.hora_fim?'–'+e.hora_fim:''}`:'' ;
+    return `<div class="list-item" style="${e.data<t?'opacity:.5':''}">
+      <div class="list-dot" style="background:var(--yellow)"></div>
+      <div class="list-info">
+        <div class="list-title">📌 ${e.titulo||'Compromisso'}</div>
+        <div class="list-meta">${fmtDate(e.data)}${hora}${e.obs?' · '+e.obs:''}</div>
+      </div>
+      <div class="list-actions"><button class="btn btn-ghost btn-sm" onclick="editEvento('${e.id}')">✏️</button></div>
+    </div>`;
+  }).join(''):'<div class="empty"><div class="icon">📌</div><p>Nenhum compromisso cadastrado.</p></div>';
+}
+
+// ══════════════════════════════════════════════
+// FINANCEIRO
+// ══════════════════════════════════════════════
+function initFinanceiroMesSel() {
+  const sel = document.getElementById('fin-mes-sel');
+  const now = new Date();
+  const options = [];
+  for(let i=-2;i<=6;i++){
+    const d=new Date(now.getFullYear(),now.getMonth()+i,1);
+    const val=`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}`;
+    const label=`${MONTHS[d.getMonth()]} ${d.getFullYear()}`;
+    options.push(`<option value="${val}">${label}</option>`);
+  }
+  sel.innerHTML=options.join('');
+  sel.value=`${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}`;
+}
+
+function renderFinanceiro() {
+  const sel=document.getElementById('fin-mes-sel');
+  if(!sel.innerHTML) initFinanceiroMesSel();
+  const selVal=sel.value||`${new Date().getFullYear()}-${String(new Date().getMonth()+1).padStart(2,'0')}`;
+  const [selAno,selMes]=selVal.split('-').map(Number);
+
+  // plantões a receber neste mês selecionado
+  const aReceberMes=data.eventos.filter(e=>e.type==='plantao'&&Number(e.pay_mes)===selMes&&Number(e.pay_ano)===selAno);
+  const totalPlant=aReceberMes.reduce((s,e)=>s+parseFloat(e.valor||0),0);
+  const totalRend=data.rendas.filter(r=>r.data.startsWith(selVal)).reduce((s,r)=>s+parseFloat(r.valor||0),0);
+  const totalAnoGeral=data.eventos.filter(e=>e.type==='plantao'&&Number(e.pay_ano)===selAno).reduce((s,e)=>s+parseFloat(e.valor||0),0)
+    +data.rendas.filter(r=>r.data.startsWith(String(selAno))).reduce((s,r)=>s+parseFloat(r.valor||0),0);
+
+  document.getElementById('financeiro-stats').innerHTML=`
+    <div class="stat-card blue">
+      <div class="stat-label">Plantões a receber</div>
+      <div class="stat-value" style="font-size:22px">${fmt(totalPlant)}</div>
+      <div class="stat-sub">${aReceberMes.length} plantões em ${MONTHS[selMes-1]}</div>
+    </div>
+    <div class="stat-card green">
+      <div class="stat-label">Outras rendas</div>
+      <div class="stat-value" style="font-size:22px">${fmt(totalRend)}</div>
+    </div>
+    <div class="stat-card yellow">
+      <div class="stat-label">Total ${MONTHS[selMes-1]}</div>
+      <div class="stat-value" style="font-size:22px">${fmt(totalPlant+totalRend)}</div>
+    </div>
+    <div class="stat-card purple">
+      <div class="stat-label">Total ${selAno}</div>
+      <div class="stat-value" style="font-size:20px">${fmt(totalAnoGeral)}</div>
+    </div>`;
+
+  // Plantões por mês de OCORRÊNCIA (timeline)
+  const byMes={};
+  data.eventos.filter(e=>e.type==='plantao'&&String(e.pay_ano||'')===String(selAno)).forEach(e=>{
+    const key=`${e.pay_ano}-${String(e.pay_mes||'').padStart(2,'0')}`;
+    if(!byMes[key]) byMes[key]={count:0,total:0};
+    byMes[key].count++;
+    byMes[key].total+=parseFloat(e.valor||0);
+  });
+  const maxVal=Math.max(...Object.values(byMes).map(v=>v.total),1);
+  const elFP=document.getElementById('fin-plantoes-mes');
+  elFP.innerHTML=Object.keys(byMes).length?Object.entries(byMes).sort().map(([m,v])=>{
+    const[y,mo]=m.split('-');
+    const pct=(v.total/maxVal*100).toFixed(0);
+    const isSel=m===selVal;
+    return `<div style="margin-bottom:14px">
+      <div style="display:flex;justify-content:space-between;margin-bottom:4px">
+        <span style="font-size:13px;font-weight:${isSel?700:500};color:${isSel?'var(--accent)':'inherit'}">${MONTHS[parseInt(mo)-1]}${y?' '+y:''}</span>
+        <span style="font-size:13px;color:var(--green)">${fmt(v.total)} <span style="color:var(--muted)">(${v.count}×)</span></span>
+      </div>
+      <div class="progress-bar-wrap"><div class="progress-bar" style="width:${pct}%;${isSel?'background:var(--accent)':''}"></div></div>
+    </div>`;
+  }).join(''):'<div class="empty" style="padding:24px"><p>Sem plantões cadastrados</p></div>';
+
+  // Rendas
+  const rendas=[...data.rendas].sort((a,b)=>b.data.localeCompare(a.data));
+  const elFR=document.getElementById('fin-rendas-list');
+  elFR.innerHTML=rendas.length?rendas.map(r=>`
+    <div class="list-item">
+      <div class="list-dot" style="background:var(--green)"></div>
+      <div class="list-info">
+        <div class="list-title">${r.desc}</div>
+        <div class="list-meta">${fmtDate(r.data)} · ${r.cat}</div>
+      </div>
+      <div class="list-value" style="font-size:14px">${fmt(r.valor)}</div>
+      <button class="btn btn-ghost btn-sm" onclick="editRenda('${r.id}')">✏️</button>
+    </div>`).join(''):'<div class="empty" style="padding:24px"><p>Nenhuma renda cadastrada</p></div>';
+}
+
+// ══════════════════════════════════════════════
+// HOSPITAIS
+// ══════════════════════════════════════════════
+function renderHospitais() {
+  const el=document.getElementById('hospitais-list');
+  el.innerHTML=data.hospitais.length?data.hospitais.map((h,i)=>{
+    const idx=i%8;
+    const count=data.eventos.filter(e=>e.type==='plantao'&&e.hospital===h.id).length;
+    const total=data.eventos.filter(e=>e.type==='plantao'&&e.hospital===h.id).reduce((s,e)=>s+parseFloat(e.valor||0),0);
+    return `<div class="list-item">
+      <div class="list-dot hc-${idx}" style="width:14px;height:14px;border-radius:4px"></div>
+      <div class="list-info">
+        <div class="list-title">${h.nome}</div>
+        <div class="list-meta">${h.cidade||'—'} · ${count} plantão(ões)</div>
+      </div>
+      <div class="list-value" style="font-size:14px">${fmt(total)}</div>
+      <button class="btn btn-ghost btn-sm" onclick="editHospital('${h.id}')">✏️</button>
+    </div>`;
+  }).join(''):'<div class="empty"><div class="icon">🏥</div><p>Nenhum hospital cadastrado.</p></div>';
+}
+
+// ══════════════════════════════════════════════
+// MODAL EVENTO
+// ══════════════════════════════════════════════
+function closeModal(id) {
+  document.getElementById(id).classList.remove('open');
+  if(id==='overlay-evento'){
+    document.getElementById('confirm-del-evt').style.display='none';
+    document.getElementById('btn-confirm-del').style.display='none';
+  }
+}
+
+function setType(type) {
+  document.getElementById('evt-type').value=type;
+  document.getElementById('tab-plantao').className='type-tab'+(type==='plantao'?' active-plantao':'');
+  document.getElementById('tab-compromisso').className='type-tab'+(type==='compromisso'?' active-compromisso':'');
+  document.getElementById('group-hospital').style.display=type==='plantao'?'':'none';
+  document.getElementById('group-valor').style.display=type==='plantao'?'':'none';
+  document.getElementById('group-pagamento').style.display=type==='plantao'?'':'none';
+  document.getElementById('group-titulo').style.display=type==='compromisso'?'':'none';
+  document.getElementById('group-recorrencia').style.display=type==='plantao'||type==='compromisso'?'':'none';
+}
+
+function populateHospSelect(val) {
+  document.getElementById('evt-hospital').innerHTML=data.hospitais.map(h=>`<option value="${h.id}"${h.id===val?' selected':''}>${h.nome}</option>`).join('');
+}
+
+function setPayMonthDefault(dateStr) {
+  if(!dateStr) return;
+  const {mes,ano}=defaultPayMonth(dateStr);
+  document.getElementById('evt-pay-mes').value=mes;
+  document.getElementById('evt-pay-ano').value=ano;
+}
+
+function openModalNew(typeHint, dateHint) {
+  populateHospSelect('');
+  document.getElementById('evt-id').value='';
+  document.getElementById('evt-grupo-id').value='';
+  const ds=dateHint||today();
+  document.getElementById('evt-data').value=ds;
+  document.getElementById('evt-valor').value='';
+  document.getElementById('evt-titulo').value='';
+  document.getElementById('evt-obs').value='';
+  document.getElementById('evt-hora-inicio').value='';
+  document.getElementById('evt-hora-fim').value='';
+  setPayMonthDefault(ds);
+  document.getElementById('btn-del-evt').style.display='none';
+  document.getElementById('btn-confirm-del').style.display='none';
+  document.getElementById('confirm-del-evt').style.display='none';
+  document.getElementById('group-rec-edit').style.display='none';
+  document.getElementById('modal-evento-title').textContent='Novo Evento';
+  // reset recurrence
+  document.getElementById('chk-recorrente').checked=false;
+  document.getElementById('recurrence-panel').classList.remove('visible');
+  document.querySelectorAll('.wd-btn').forEach(b=>b.classList.remove('sel'));
+  document.getElementById('rec-ate').value='';
+  document.getElementById('rec-tipo').value='semanal';
+  document.getElementById('rec-preview').classList.remove('visible');
+  updateRecurrenceUI();
+  // populate rec pay ano
+  populateRecPayAno();
+  setType(typeHint||'plantao');
+  // auto-set data change listener
+  document.getElementById('evt-data').onchange=()=>setPayMonthDefault(document.getElementById('evt-data').value);
+  document.getElementById('overlay-evento').classList.add('open');
+}
+
+function editEvento(id) {
+  const e=data.eventos.find(ev=>ev.id===id);
+  if(!e) return;
+  populateHospSelect(e.hospital||'');
+  document.getElementById('evt-id').value=e.id;
+  document.getElementById('evt-grupo-id').value=e.grupo_id||'';
+  document.getElementById('evt-data').value=e.data;
+  document.getElementById('evt-valor').value=e.valor||'';
+  document.getElementById('evt-titulo').value=e.titulo||'';
+  document.getElementById('evt-obs').value=e.obs||'';
+  document.getElementById('evt-hora-inicio').value=e.hora_inicio||'';
+  document.getElementById('evt-hora-fim').value=e.hora_fim||'';
+  document.getElementById('evt-pay-mes').value=e.pay_mes||defaultPayMonth(e.data).mes;
+  document.getElementById('evt-pay-ano').value=e.pay_ano||defaultPayMonth(e.data).ano;
+  document.getElementById('btn-del-evt').style.display='';
+  document.getElementById('btn-confirm-del').style.display='none';
+  document.getElementById('confirm-del-evt').style.display='none';
+  document.getElementById('modal-evento-title').textContent='Editar Evento';
+  // hide recurrence for edit
+  document.getElementById('chk-recorrente').checked=false;
+  document.getElementById('recurrence-panel').classList.remove('visible');
+  document.getElementById('group-rec-edit').style.display=e.grupo_id?'':'none';
+  document.getElementById('del-recorrente-opts').style.display=e.grupo_id?'flex':'none';
+  document.getElementById('btn-confirm-del').style.display='none';
+  populateRecPayAno();
+  setType(e.type);
+  document.getElementById('evt-data').onchange=()=>setPayMonthDefault(document.getElementById('evt-data').value);
+  document.getElementById('overlay-evento').classList.add('open');
+}
+
+function saveEvento() {
+  const id=document.getElementById('evt-id').value;
+  const type=document.getElementById('evt-type').value;
+  const ds=document.getElementById('evt-data').value;
+  if(!ds){alert('Informe a data!');return;}
+  if(type==='plantao'&&!document.getElementById('evt-hospital').value){alert('Selecione o hospital!');return;}
+
+  const baseEvt={
+    id:id||uid(),
+    type,
+    data:ds,
+    hospital:document.getElementById('evt-hospital').value,
+    valor:parseFloat(document.getElementById('evt-valor').value)||0,
+    titulo:document.getElementById('evt-titulo').value,
+    obs:document.getElementById('evt-obs').value,
+    hora_inicio:document.getElementById('evt-hora-inicio').value,
+    hora_fim:document.getElementById('evt-hora-fim').value,
+    pay_mes:parseInt(document.getElementById('evt-pay-mes').value)||null,
+    pay_ano:parseInt(document.getElementById('evt-pay-ano').value)||null,
+  };
+
+  // Check recurrence
+  const isRec=document.getElementById('chk-recorrente').checked&&!id;
+  if(isRec&&type==='plantao') {
+    const dates=calcRecurrenceDates();
+    if(!dates.length){alert('Nenhuma data gerada. Verifique as configurações de recorrência.');return;}
+    if(dates.length>60){if(!confirm(`Isso criará ${dates.length} plantões. Confirmar?`)) return;}
+    const grupoId=uid();
+    const recPayMes=parseInt(document.getElementById('rec-pay-mes').value)||null;
+    const recPayAno=parseInt(document.getElementById('rec-pay-ano').value)||null;
+    dates.forEach(d=>{
+      const pm=recPayMes||defaultPayMonth(d).mes;
+      const pa=recPayAno||defaultPayMonth(d).ano;
+      data.eventos.push({...baseEvt,id:uid(),data:d,grupo_id:grupoId,pay_mes:pm,pay_ano:pa});
+    });
+  } else {
+    if(id){const i=data.eventos.findIndex(e=>e.id===id);data.eventos[i]={...baseEvt,grupo_id:data.eventos[i].grupo_id||null};}
+    else data.eventos.push(baseEvt);
+  }
+  save();
+  closeModal('overlay-evento');
+  renderPage(document.querySelector('.page.active').id.replace('page-',''));
+}
+
+function toggleConfirmDel() {
+  const del=document.getElementById('confirm-del-evt');
+  const btn=document.getElementById('btn-confirm-del');
+  const show=del.style.display==='none'||!del.style.display;
+  del.style.display=show?'block':'none';
+  btn.style.display=show&&!document.getElementById('evt-grupo-id').value?'':'none';
+}
+
+function deleteEvento(allSeries) {
+  const id=document.getElementById('evt-id').value;
+  const grupoId=document.getElementById('evt-grupo-id').value;
+  if(allSeries&&grupoId) data.eventos=data.eventos.filter(e=>e.grupo_id!==grupoId);
+  else data.eventos=data.eventos.filter(e=>e.id!==id);
+  save();
+  closeModal('overlay-evento');
+  renderPage(document.querySelector('.page.active').id.replace('page-',''));
+}
+
+// ── RECORRÊNCIA ──
+function toggleRecurrencePanel() {
+  const chk=document.getElementById('chk-recorrente');
+  const pan=document.getElementById('recurrence-panel');
+  if(chk.checked) pan.classList.add('visible');
+  else {pan.classList.remove('visible');document.getElementById('rec-preview').classList.remove('visible');}
+}
+
+function updateRecurrenceUI() {
+  const tipo=document.getElementById('rec-tipo').value;
+  document.getElementById('rec-weekdays-group').style.display=tipo==='semanal'?'':'none';
+  document.getElementById('rec-interval-group').style.display=tipo==='intervalo'?'':'none';
+}
+
+function toggleWd(btn) {btn.classList.toggle('sel');updateRecPreview();}
+
+function updateRecPreview() {
+  updateRecurrenceUI();
+  const dates=calcRecurrenceDates();
+  const prev=document.getElementById('rec-preview');
+  if(!dates.length){prev.classList.remove('visible');return;}
+  prev.classList.add('visible');
+  prev.innerHTML=`🔁 <strong>${dates.length} plantões</strong> serão criados:<br>${dates.slice(0,6).map(d=>fmtDate(d)).join(' · ')}${dates.length>6?` · … +${dates.length-6} mais`:''}`;
+}
+
+function calcRecurrenceDates() {
+  const tipo=document.getElementById('rec-tipo').value;
+  const startStr=document.getElementById('evt-data').value;
+  const endStr=document.getElementById('rec-ate').value;
+  if(!startStr||!endStr) return [];
+  const start=new Date(startStr+'T12:00:00');
+  const end=new Date(endStr+'T12:00:00');
+  if(end<start) return [];
+  const dates=[];
+  if(tipo==='semanal') {
+    const sels=[...document.querySelectorAll('.wd-btn.sel')].map(b=>parseInt(b.dataset.wd));
+    if(!sels.length) return [];
+    let cur=new Date(start);
+    while(cur<=end){
+      if(sels.includes(cur.getDay())) dates.push(cur.toISOString().slice(0,10));
+      cur.setDate(cur.getDate()+1);
+      if(dates.length>200) break;
+    }
+  } else if(tipo==='quinzenal') {
+    let cur=new Date(start);
+    while(cur<=end){dates.push(cur.toISOString().slice(0,10));cur.setDate(cur.getDate()+15);if(dates.length>200)break;}
+  } else if(tipo==='mensal') {
+    let cur=new Date(start);
+    while(cur<=end){dates.push(cur.toISOString().slice(0,10));cur.setMonth(cur.getMonth()+1);if(dates.length>60)break;}
+  } else if(tipo==='intervalo') {
+    const n=parseInt(document.getElementById('rec-intervalo').value)||7;
+    let cur=new Date(start);
+    while(cur<=end){dates.push(cur.toISOString().slice(0,10));cur.setDate(cur.getDate()+n);if(dates.length>200)break;}
+  }
+  return dates;
+}
+
+function populateRecPayAno() {
+  const sel=document.getElementById('rec-pay-ano');
+  const now=new Date();
+  let html='<option value="">Auto</option>';
+  for(let y=now.getFullYear();y<=now.getFullYear()+3;y++) html+=`<option value="${y}">${y}</option>`;
+  sel.innerHTML=html;
+}
+
+// ── RENDA ──
+function openModalRenda() {
+  document.getElementById('renda-id').value='';
+  document.getElementById('renda-desc').value='';
+  document.getElementById('renda-valor').value='';
+  document.getElementById('renda-data').value=today();
+  document.getElementById('renda-cat').value='consultorio';
+  document.getElementById('btn-del-renda').style.display='none';
+  document.getElementById('overlay-renda').classList.add('open');
+}
+function editRenda(id) {
+  const r=data.rendas.find(x=>x.id===id);
+  if(!r) return;
+  document.getElementById('renda-id').value=r.id;
+  document.getElementById('renda-desc').value=r.desc;
+  document.getElementById('renda-valor').value=r.valor;
+  document.getElementById('renda-data').value=r.data;
+  document.getElementById('renda-cat').value=r.cat;
+  document.getElementById('btn-del-renda').style.display='';
+  document.getElementById('overlay-renda').classList.add('open');
+}
+function saveRenda() {
+  const id=document.getElementById('renda-id').value;
+  const desc=document.getElementById('renda-desc').value.trim();
+  const valor=parseFloat(document.getElementById('renda-valor').value);
+  const dt=document.getElementById('renda-data').value;
+  if(!desc){alert('Informe a descrição!');return;}
+  if(!valor||valor<=0){alert('Informe um valor válido!');return;}
+  if(!dt){alert('Informe a data!');return;}
+  const r={id:id||uid(),desc,valor,data:dt,cat:document.getElementById('renda-cat').value};
+  if(id){const i=data.rendas.findIndex(x=>x.id===id);data.rendas[i]=r;}
+  else data.rendas.push(r);
+  save();closeModal('overlay-renda');renderFinanceiro();
+}
+function deleteRenda() {
+  if(!confirm('Excluir esta renda?')) return;
+  data.rendas=data.rendas.filter(r=>r.id!==document.getElementById('renda-id').value);
+  save();closeModal('overlay-renda');renderFinanceiro();
+}
+
+// ── HOSPITAL ──
+function openModalHospital() {
+  document.getElementById('hosp-id').value='';
+  document.getElementById('hosp-nome').value='';
+  document.getElementById('hosp-cidade').value='';
+  document.getElementById('btn-del-hosp').style.display='none';
+  document.getElementById('overlay-hospital').classList.add('open');
+}
+function editHospital(id) {
+  const h=data.hospitais.find(x=>x.id===id);
+  if(!h) return;
+  document.getElementById('hosp-id').value=h.id;
+  document.getElementById('hosp-nome').value=h.nome;
+  document.getElementById('hosp-cidade').value=h.cidade||'';
+  document.getElementById('btn-del-hosp').style.display='';
+  document.getElementById('overlay-hospital').classList.add('open');
+}
+function saveHospital() {
+  const id=document.getElementById('hosp-id').value;
+  const nome=document.getElementById('hosp-nome').value.trim();
+  if(!nome){alert('Informe o nome!');return;}
+  const h={id:id||uid(),nome,cidade:document.getElementById('hosp-cidade').value.trim()};
+  if(id){const i=data.hospitais.findIndex(x=>x.id===id);data.hospitais[i]=h;}
+  else data.hospitais.push(h);
+  save();closeModal('overlay-hospital');renderHospitais();
+}
+function deleteHospital() {
+  const id=document.getElementById('hosp-id').value;
+  if(data.eventos.some(e=>e.hospital===id)){alert('Há plantões neste hospital. Remova-os primeiro.');return;}
+  if(!confirm('Excluir este hospital?')) return;
+  data.hospitais=data.hospitais.filter(h=>h.id!==id);
+  save();closeModal('overlay-hospital');renderHospitais();
+}
+
+// Close overlays on backdrop click
+document.querySelectorAll('.overlay').forEach(el=>{
+  el.addEventListener('click',function(e){if(e.target===this)closeModal(this.id);});
+});
+
+// ══════════════════════════════════════════════
+// INIT
+// ══════════════════════════════════════════════
+initFinanceiroMesSel();
+renderDashboard();
+renderCalendar();
+</script>
+
+<script>
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('./sw.js').catch(() => {});
+  });
+}
+</script>
+</body>
+</html>
